@@ -35,11 +35,11 @@ function Header() {
   return <header className="site-header">
     <div className="wrap header-inner">
       <Brand />
-      <button className="menu-toggle" aria-expanded={open} aria-controls="navigation" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
       <nav id="navigation" className={open ? 'nav open' : 'nav'} aria-label="Main navigation">
         {pages.map(([label, path]) => <NavLink key={path} end={path === '/'} onClick={() => setOpen(false)} to={path}>{label}</NavLink>)}
       </nav>
-      <Link className="button primary header-cta" to="/contact#booking"><CalendarDays size={16} /> Book a visit</Link>
+      <Link className="button primary header-cta" to="/contact#booking" onClick={() => setOpen(false)}><CalendarDays size={16} /> Book a visit</Link>
+      <button className="menu-toggle" aria-expanded={open} aria-controls="navigation" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
     </div>
   </header>
 }
@@ -79,10 +79,10 @@ function Home() {
   return <>
     <section className="wrap hero grid lg:grid-cols-2">
       <div className="hero-copy">
-        <p className="eyebrow"><span />Brooklyn Heights, New York</p>
         <h1>A better kind<br className="desktop-break" /> of <em>dental visit.</em></h1>
+        <p className="eyebrow hero-location"><MapPin size={15} aria-hidden="true" />Brooklyn Heights, New York</p>
         <p>Thoughtful dentistry in a space where you can feel at ease. From your first checkup to your next confident smile, we’re here for you.</p>
-        <div className="actions flex flex-wrap gap-3"><Link className="button primary" to="/contact#booking">Book an appointment <ArrowRight size={18} /></Link><Link className="button outline" to="/services">Explore services <ArrowDownRight size={17} /></Link></div>
+        <div className="actions"><Link className="button primary" to="/contact#booking">Book an appointment <ArrowRight size={18} /></Link><Link className="button secondary" to="/services">Explore services <ArrowDownRight size={17} /></Link></div>
         <div className="hero-note"><Check size={15} /> Now welcoming new patients</div>
       </div>
       <div className="hero-image">
@@ -109,8 +109,7 @@ function About() {
   </section><Testimonials /><Callout /></>
 }
 
-function Booking() {
-  const { search } = useLocation()
+function Booking({ service }) {
   const [status, setStatus] = useState('')
   const today = new Date()
   const minDate = [today.getFullYear(), today.getMonth() + 1, today.getDate()].map(part => String(part).padStart(2, '0')).join('-')
@@ -122,26 +121,35 @@ function Booking() {
     form.reset()
   }
 
-  return <form className="booking" id="booking" onSubmit={submit} key={search}>
-    <h2>Request an appointment</h2><p className="muted">Choose your preferred day and tell us how to reach you.</p>
+  return <form className="booking" id="booking" tabIndex={-1} aria-labelledby="booking-title" aria-describedby="booking-demo" onSubmit={submit}>
+    <h2 id="booking-title">Request an appointment</h2>
+    <div className="booking-demo" id="booking-demo"><strong>Portfolio Demo</strong><p>This form is for demonstration only. Your details stay on this page.</p></div>
+    <p className="muted">Choose your preferred day and tell us how to reach you.</p>
     <div className="form-grid grid gap-4 sm:grid-cols-2">
       <label>Full name<input name="name" autoComplete="name" required onChange={() => setStatus('')} /></label>
       <label>Email address<input name="email" type="email" autoComplete="email" required onChange={() => setStatus('')} /></label>
       <label>Phone number<input name="phone" type="tel" autoComplete="tel" required onChange={() => setStatus('')} /></label>
       <label>Preferred date<input name="date" type="date" min={minDate} required onChange={() => setStatus('')} /></label>
-      <label className="sm:col-span-2">Service<select name="service" required defaultValue={services.some(([, title]) => title === new URLSearchParams(search).get('service')) ? new URLSearchParams(search).get('service') : ''} onChange={() => setStatus('')}><option value="" disabled>Select a service</option>{services.map(([, title]) => <option key={title}>{title}</option>)}</select></label>
+      <label className="sm:col-span-2">Service<select name="service" required defaultValue={service} onChange={() => setStatus('')}><option value="" disabled>Select a service</option>{services.map(([, title]) => <option key={title}>{title}</option>)}</select></label>
     </div>
     <button className="button primary" type="submit">Request appointment <ArrowRight size={18} /></button>
-    <p className="form-note">Demo form. Your details stay on this page.</p>
     {status && <p className="success" role="status">{status}</p>}
   </form>
 }
 
 function Contact() {
-  const { hash, search } = useLocation()
+  const { hash, search, key } = useLocation()
+  const requestedService = new URLSearchParams(search).get('service')
+  const service = services.some(([, title]) => title === requestedService) ? requestedService : ''
   useEffect(() => {
-    if (hash === '#booking') requestAnimationFrame(() => document.getElementById('booking')?.scrollIntoView({ block: 'start' }))
-  }, [hash, search])
+    if (hash !== '#booking') return
+    const frame = requestAnimationFrame(() => {
+      const booking = document.getElementById('booking')
+      booking?.focus({ preventScroll: true })
+      booking?.scrollIntoView({ block: 'start' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [hash, key])
 
   return <section className="wrap section page-section">
     <Intro label="Visit Willow" title="Let’s find a time.">Planning your first visit or coming back for a checkup? Start with an appointment request.</Intro>
@@ -150,8 +158,8 @@ function Contact() {
         <div><MapPin /><p><strong>Brooklyn Heights</strong><br />Brooklyn, NY · Demo location</p></div>
         <div><Clock3 /><p><strong>Sample office hours</strong><br />Mon–Fri, 9 am–6 pm</p></div>
         <div><Phone /><p><strong>Phone</strong><br />(718) 555-0142 · Demo number</p></div>
-        {whatsapp ? <a className="button primary" href={`https://wa.me/${whatsapp}?text=${encodeURIComponent('Hi Willow Dental Studio, I’d like to ask about booking a visit.')}`} target="_blank" rel="noopener noreferrer"><MessageCircle size={18} /> Chat on WhatsApp</a> : <><button type="button" className="button outline" disabled><MessageCircle size={18} /> Chat on WhatsApp</button><p className="form-note">WhatsApp is unavailable in this demo.</p></>}
-      </aside><Booking />
+        {whatsapp && <a className="button primary" href={`https://wa.me/${whatsapp}?text=${encodeURIComponent('Hi Willow Dental Studio, I’d like to ask about booking a visit.')}`} target="_blank" rel="noopener noreferrer"><MessageCircle size={18} /> Chat on WhatsApp</a>}
+      </aside><Booking key={search} service={service} />
     </div>
     <iframe title="Google Maps showing Brooklyn Heights, New York" className="map" src="https://maps.google.com/maps?q=Brooklyn%20Heights%2C%20Brooklyn%2C%20NY&z=14&output=embed" loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen />
   </section>
